@@ -17,7 +17,7 @@ Database:
 Redis:
   RdbPort: localhost:6379
   RdbPassword: ""
-  Rdb: 0
+  Rdb: 1
 
 
 # 布隆过滤器

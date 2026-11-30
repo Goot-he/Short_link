@@ -2,12 +2,13 @@ package cache
 
 import (
 	"context"
-	"github.com/bits-and-blooms/bloom/v3"
-	"github.com/redis/go-redis/v9"
 	"new_url/config"
 	"new_url/internal/global"
 	"new_url/internal/model"
 	"time"
+
+	"github.com/bits-and-blooms/bloom/v3"
+	"github.com/redis/go-redis/v9"
 )
 
 type Cache struct {
@@ -30,9 +31,9 @@ func (c *Cache) CreatUrl(ctx context.Context, req model.CreateUrlRequest) error 
 	err := c.rdb.Set(ctx, key, value, remainingDuration).Err()
 	if err != nil {
 		return err
-	} else {
-		return nil
 	}
+
+	return nil
 }
 
 func (c *Cache) FindShortUrl(ctx context.Context, req model.FindUrlRequest) (*model.FindUrlResponse, error) {
@@ -46,20 +47,20 @@ func (c *Cache) FindShortUrl(ctx context.Context, req model.FindUrlRequest) (*mo
 		return nil, err
 	}
 
-	// 2. 获取剩余过期时间 (TTL)
-	ttl, err := c.rdb.TTL(ctx, req.ShortUrl).Result()
-	if err != nil {
-		// 如果获取 TTL 失败，可以忽略或记录日志，但不应影响返回长链接
-		// 这里选择默认返回零值时间
-		response.ExpiredAt = time.Time{}
-	} else {
-		if ttl > 0 {
-			response.ExpiredAt = time.Now().Add(ttl)
-		} else {
-			// -1 (永不过期) 或 -2 (已过期)
-			response.ExpiredAt = time.Time{}
-		}
-	}
+	//// 2. 获取剩余过期时间 (TTL)
+	//ttl, err := c.rdb.TTL(ctx, req.ShortUrl).Result()
+	//if err != nil {
+	//	// 如果获取 TTL 失败，可以忽略或记录日志，但不应影响返回长链接
+	//	// 这里选择默认返回零值时间
+	//	response.ExpiredAt = time.Time{}
+	//} else {
+	//	if ttl > 0 {
+	//		response.ExpiredAt = time.Now().Add(ttl)
+	//	} else {
+	//		// -1 (永不过期) 或 -2 (已过期)
+	//		response.ExpiredAt = time.Time{}
+	//	}
+	//}
 
 	return response, nil
 }

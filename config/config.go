@@ -1,8 +1,9 @@
 package config
 
 import (
-	"gopkg.in/yaml.v3"
 	"os"
+
+	"gopkg.in/yaml.v3"
 )
 
 var GlobalCfg *GlobalConfig
@@ -53,7 +54,7 @@ type LoggerConfig struct {
 }
 
 func InitGlobalConfig() error {
-	filePath := "./config/config.yaml"
+	filePath := "config/config.yaml"
 
 	// 1.打开配置文件
 	file, err := os.Open(filePath)

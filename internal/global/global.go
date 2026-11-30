@@ -1,10 +1,11 @@
 package global
 
 import (
+	"new_url/database/Db"
+
 	"github.com/redis/go-redis/v9"
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
-	"new_url/database/Db"
 	//"new_url/internal/cache"
 	"new_url/pkg/snowflake"
 )
@@ -21,7 +22,7 @@ var (
 	Log = logrus.New()
 )
 
-// 初始化全局对象
+// InitGlobalObject 初始化全局对象
 func InitGlobalObject() error {
 	DB = Db.NewDB()
 	Rdb = Db.NewRedis()

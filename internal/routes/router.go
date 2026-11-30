@@ -9,7 +9,6 @@ import (
 	"new_url/internal/repo"
 	"new_url/internal/service"
 	"new_url/pkg/middlewares/cor"
-	"new_url/pkg/middlewares/logmiddle"
 	"time"
 
 	swaggerFiles "github.com/swaggo/files"
@@ -37,7 +36,7 @@ func InitRouter() {
 
 	r.Use(gin.Recovery())
 	r.Use(cor.Cors())
-	r.Use(logmiddle.Logger())
+	//r.Use(logmiddle.Logger())
 
 	// 静态资源托管
 	r.Static("/assets", "./frontend/dist/assets")
@@ -61,7 +60,7 @@ func InitRouter() {
 
 	// 修改为通配符路由，匹配如 http://localhost:8082/Abc12
 	// 这样可以直接从路径参数中获取短码
-	r.GET("/:code", UrlHandler.FindShortUrl)
+	r.GET("/s/:code", UrlHandler.FindShortUrl)
 
 	apiV1 := r.Group("/api/v1")
 	{

@@ -82,10 +82,10 @@ func (h *UrlHandler) FindShortUrl(c *gin.Context) {
 		global.Log.Error(err)
 		c.JSON(http.StatusOK, gin.H{
 			"status": "error",
-			"msg": "Short URL not found",
+			"msg":    "Short URL not found",
 		})
 		return
 	}
 
-	c.Redirect(http.StatusMovedPermanently, rep.LongUrl)
+	c.Redirect(http.StatusFound, rep.LongUrl)
 }

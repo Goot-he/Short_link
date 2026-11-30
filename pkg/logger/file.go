@@ -1,10 +1,11 @@
 package logger
 
 import (
-	rotatelogs "github.com/lestrrat-go/file-rotatelogs"
-	"github.com/sirupsen/logrus"
 	"io"
 	"time"
+
+	rotatelogs "github.com/lestrrat-go/file-rotatelogs"
+	"github.com/sirupsen/logrus"
 )
 
 const PATH = "D:\\Go_Code\\reGo_code\\new_url\\pkg\\logger\\FileLog"

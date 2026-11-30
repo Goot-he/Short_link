@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"new_url/internal/global"
 	"new_url/internal/model"
 	"new_url/pkg/base62"
@@ -17,6 +16,7 @@ type Repositories interface {
 	FindLongUrl(longUrl string) (*model.GetShortUrlResponse, error) // 用于长链接已经存在的情况
 	IsAvailableShortUrl(shortUrl string) bool
 	IsAvailableLongUrl(longUrl string) bool
+	UpsertUrlCount(shortUrl string) error
 }
 
 type Cache interface {
@@ -52,22 +52,20 @@ func (s *UrlService) CreateUrl(ctx context.Context, req model.CreateUrlRequest) 
 
 	// 判断是否自定义过期时间
 	if req.ExpiredAt.IsZero() {
-		fmt.Println("用户未自定义过期时间，已将过期时间自动设置为24小时之后")
+		//fmt.Println("用户未自定义过期时间，已将过期时间自动设置为24小时之后")
 		req.ExpiredAt = time.Now().UTC().Add(time.Hour * 24)
-	} else {
-		fmt.Printf("用户自定义过期时间: %v\n", req.ExpiredAt)
 	}
 
 	url.LongUrl = req.LongUrl
 	url.ShortUrl = req.CustomUrl
 	url.ExpiredAt = req.ExpiredAt
 
-	fmt.Printf("[DEBUG] URL Object Created: LongUrl=%s, ShortUrl=%s, ExpiredAt=%v\n", url.LongUrl, url.ShortUrl, url.ExpiredAt)
+	//fmt.Printf("[DEBUG] URL Object Created: LongUrl=%s, ShortUrl=%s, ExpiredAt=%v\n", url.LongUrl, url.ShortUrl, url.ExpiredAt)
 
 	// 校验数据 查重与是否合格
 	// 检查传入的长链接是否已经存在
 	if IsAvailableLongUrl := s.repositories.IsAvailableLongUrl(req.LongUrl); IsAvailableLongUrl {
-		fmt.Println("long url is available")
+		//fmt.Println("long url is available")
 		getShortUrlResponse, err := s.repositories.FindLongUrl(req.LongUrl)
 		if err != nil {
 			global.Log.Error(err.Error())
@@ -130,9 +128,13 @@ func (s *UrlService) CreateUrl(ctx context.Context, req model.CreateUrlRequest) 
 
 func (s *UrlService) FindShortUrl(ctx context.Context, req model.FindUrlRequest) (
 	*model.FindUrlResponse, error) {
+	if req.ShortUrl == "favicon.ico" {
+		return nil, nil
+	}
+
 	// 先在布隆过滤器里面判断是否存在
 	IsAvailableInBloomFilter := s.cache.FindBloomFilter(req.ShortUrl)
-	fmt.Println("shortUrl available in bloomFilter is ", IsAvailableInBloomFilter)
+	//fmt.Println("shortUrl available in bloomFilter is ", IsAvailableInBloomFilter)
 
 	// 调用cache层 查找缓存
 	if IsAvailableInBloomFilter {
@@ -141,7 +143,7 @@ func (s *UrlService) FindShortUrl(ctx context.Context, req model.FindUrlRequest)
 			global.Log.Error(errCache)
 		} else {
 			if findUrlResponse.LongUrl != "" { // 这里需要确定确实在缓存中查到了目标长链接
-				fmt.Println("成功在缓存中查找到目标链接")
+				//fmt.Println("成功在缓存中查找到目标链接")
 				return findUrlResponse, nil
 			}
 		}
@@ -152,12 +154,17 @@ func (s *UrlService) FindShortUrl(ctx context.Context, req model.FindUrlRequest)
 	if errRepo != nil {
 		global.Log.Error(errRepo)
 	} else if findUrlResponse.LongUrl == "" { // 如果长链接为空表示没有得到目标数据
-		fmt.Println("没有在数据库中查找到目标链接")
+		//fmt.Println("没有在数据库中查找到目标链接")
 		return nil, errors.New("shortUrl Not Found")
 	}
 
 	// 如果数据库存在并且在缓存中不存在 将数据同步到缓存
 	s.cache.SaveToBloomFilter(req.ShortUrl)
+
+	// 存入短链访问记录
+	if err := s.repositories.UpsertUrlCount(req.ShortUrl); err != nil {
+		global.Log.Error(err.Error())
+	}
 
 	// 返回结果
 	return findUrlResponse, nil
@@ -171,7 +178,7 @@ func (s *UrlService) getShortURL(n int, snowFlakeID int64) (string, error) {
 	shortURL := s.shortCodeGenerator.CreateShortCode(snowFlakeID)
 	if !s.repositories.IsAvailableShortUrl(shortURL) {
 		return shortURL, nil
-	} else {
-		return s.getShortURL(n+1, snowFlakeID)
 	}
+
+	return s.getShortURL(n+1, snowFlakeID)
 }
