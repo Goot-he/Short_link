@@ -1,6 +1,7 @@
 package global
 
 import (
+	"new_url/config"
 	"new_url/database/Db"
 
 	"github.com/redis/go-redis/v9"
@@ -8,10 +9,6 @@ import (
 	"gorm.io/gorm"
 	//"new_url/internal/cache"
 	"new_url/pkg/snowflake"
-)
-
-var (
-	machineID = int64(1) // 机械ID
 )
 
 var (
@@ -26,6 +23,6 @@ var (
 func InitGlobalObject() error {
 	DB = Db.NewDB()
 	Rdb = Db.NewRedis()
-	SF, err = snowflake.NewSnowflakeIDGenerator(machineID)
+	SF, err = snowflake.NewSnowflakeIDGenerator(config.GlobalCfg.SnowFlake.MachineID)
 	return err
 }

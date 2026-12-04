@@ -20,7 +20,7 @@ const BASE_URL = 'http://localhost:8082/'
 const fullShortUrl = computed(() => {
   if (!shortUrl.value) return ''
   // If the backend returns a full URL, use it. Otherwise append to base.
-  if (shortUrl.value.startsWith('http')) return shortUrl.value
+  if (/^https?:\/\//i.test(shortUrl.value)) return shortUrl.value
   return `${BASE_URL}s/${shortUrl.value}`
 })
 
@@ -87,7 +87,7 @@ const generateShortUrl = async () => {
     }
   } catch (err) {
     console.error(err)
-    const errMsg = err.response?.data?.errormsg || err.response?.data?.msg
+    const errMsg = err.response?.data?.errorMsg || err.response?.data?.msg
     if (errMsg && /CustomCode\s*already\s*exists|短码已存在|短链已存在|duplicate|already\s*exists/i.test(errMsg)) {
       error.value = '短码已存在，请更换或留空'
       shortUrl.value = ''

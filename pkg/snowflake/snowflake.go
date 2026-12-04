@@ -51,6 +51,7 @@ type SnowflakeIDGenerator struct {
 	sequenceID    int64 // 3 位时钟序列
 	lastTimestamp int64 // 上一次发号使用的时间戳
 	recoverUntil  int64 // 恢复边界:真实时间越过它之后才允许 sequenceID 归零
+	now           func() time.Time
 	mu            sync.Mutex
 }
 
@@ -60,6 +61,7 @@ func NewSnowflakeIDGenerator(workerID int64) (*SnowflakeIDGenerator, error) {
 		return nil, fmt.Errorf("workerID out of range")
 	}
 	return &SnowflakeIDGenerator{
+		now:           time.Now,
 		workerID:      workerID,
 		sequence:      0,
 		sequenceID:    0, // 时钟序列ID初始值
@@ -70,13 +72,14 @@ func NewSnowflakeIDGenerator(workerID int64) (*SnowflakeIDGenerator, error) {
 
 // currentTimestamp 取当前毫秒时间戳(相对 epoch)
 func (s *SnowflakeIDGenerator) currentTimestamp() int64 {
-	return time.Now().UnixNano()/int64(time.Millisecond) - epoch
+	return s.now().UnixNano()/int64(time.Millisecond) - epoch
 }
 
 // waitForNextMillis 自旋等到下一毫秒
 func (s *SnowflakeIDGenerator) waitForNextMillis(lastTimestamp int64) int64 {
 	timestamp := s.currentTimestamp()
 	for timestamp <= lastTimestamp {
+		time.Sleep(time.Millisecond)
 		timestamp = s.currentTimestamp()
 	}
 	return timestamp
@@ -95,7 +98,7 @@ func (s *SnowflakeIDGenerator) GenerateID() int64 {
 		s.sequence = 0
 		// 只有真实时间越过恢复边界,时钟序列才允许归零
 		// 否则回拨期间每次时间恢复都清零,二次回拨必然和历史 ID 冲突
-		if timestamp >= s.recoverUntil {
+		if timestamp > s.recoverUntil {
 			s.sequenceID = 0
 		}
 		s.lastTimestamp = timestamp
@@ -110,7 +113,7 @@ func (s *SnowflakeIDGenerator) GenerateID() int64 {
 			timestamp = s.waitForNextMillis(s.lastTimestamp)
 			s.lastTimestamp = timestamp
 			s.sequence = 0
-			if timestamp >= s.recoverUntil {
+			if timestamp > s.recoverUntil {
 				s.sequenceID = 0
 			}
 		}
@@ -122,7 +125,7 @@ func (s *SnowflakeIDGenerator) GenerateID() int64 {
 			// 小幅回拨(常见于 NTP 微调):等待真实时间追平,不浪费时钟序列
 			timestamp = s.waitForNextMillis(s.lastTimestamp)
 			s.sequence = 0
-			if timestamp >= s.recoverUntil {
+			if timestamp > s.recoverUntil {
 				s.sequenceID = 0
 			}
 			s.lastTimestamp = timestamp
@@ -138,7 +141,7 @@ func (s *SnowflakeIDGenerator) GenerateID() int64 {
 			s.lastTimestamp = timestamp
 		} else {
 			// 8 档时钟序列全部用尽,退化为阻塞等待真实时间追上
-			timestamp = s.waitForNextMillis(s.lastTimestamp)
+			timestamp = s.waitForNextMillis(max(s.lastTimestamp, s.recoverUntil))
 			s.lastTimestamp = timestamp
 			s.sequence = 0
 			s.sequenceID = 0

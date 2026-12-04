@@ -27,13 +27,10 @@ func (c *Cache) CreatUrl(ctx context.Context, req model.CreateUrlRequest) error 
 	// key是short_url value是原始url
 	key := req.CustomUrl
 	value := req.LongUrl
-	remainingDuration := req.ExpiredAt.Sub(time.Now()) // 将time.time类型转换为duration类型  2020 - 01 - 01 --》 准确的时间数字，例如一小时
-	err := c.rdb.Set(ctx, key, value, remainingDuration).Err()
-	if err != nil {
-		return err
+	if !req.ExpiredAt.After(time.Now()) {
+		return nil
 	}
-
-	return nil
+	return c.rdb.Do(ctx, "SET", key, value, "PXAT", req.ExpiredAt.UnixMilli()).Err()
 }
 
 func (c *Cache) FindShortUrl(ctx context.Context, req model.FindUrlRequest) (*model.FindUrlResponse, error) {

@@ -1,10 +1,14 @@
 package repo
 
 import (
-	"new_url/internal/global"
-	"new_url/internal/model"
+	"errors"
+	"strings"
 	"time"
 
+	"new_url/internal/global"
+	"new_url/internal/model"
+
+	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 )
 
@@ -22,6 +26,17 @@ func (r *UrlRepoUser) CreateUrl(url model.UrlMap) (*model.CreateUrlResponse, err
 	// 将数据存入数据库
 	err := r.Db.Create(&url).Error
 	if err != nil {
+		var duplicate *mysql.MySQLError
+		if errors.As(err, &duplicate) && duplicate.Number == 1062 {
+			if strings.Contains(duplicate.Message, "uq_url_maps_short_url") {
+				return nil, model.ErrShortCodeTaken
+			}
+			// Older installations can have a differently named unique index.
+			var count int64
+			if lookupErr := r.Db.Model(&model.UrlMap{}).Where("short_url = ?", url.ShortUrl).Count(&count).Error; lookupErr == nil && count > 0 {
+				return nil, model.ErrShortCodeTaken
+			}
+		}
 		return nil, err
 	}
 
@@ -36,8 +51,7 @@ func (r *UrlRepoUser) FindShortUrl(shortUrl string) (
 	*model.FindUrlResponse, error) {
 	// 查找数据库
 	var url model.UrlMap
-	//  err := r.Db.Select("short_url").Where("short_url = ?", shortUrl).First(&url).Error
-	err := r.Db.Where("short_url = ?", shortUrl).First(&url).Error
+	err := r.Db.Where("short_url = ? AND expired_at > CURRENT_TIMESTAMP(3)", shortUrl).First(&url).Error
 
 	if err != nil {
 		return nil, err
@@ -53,7 +67,7 @@ func (r *UrlRepoUser) FindShortUrl(shortUrl string) (
 func (r *UrlRepoUser) FindLongUrl(longUrl string) (
 	*model.GetShortUrlResponse, error) {
 	var url model.UrlMap
-	err := r.Db.Where("long_url = ?", longUrl).First(&url).Error
+	err := r.Db.Where("long_url = ? AND expired_at > CURRENT_TIMESTAMP(3)", longUrl).First(&url).Error
 	if err != nil {
 		return nil, err
 	}
@@ -62,26 +76,6 @@ func (r *UrlRepoUser) FindLongUrl(longUrl string) (
 		ShortUrl:  url.ShortUrl,
 		ExpiredAt: url.ExpiredAt,
 	}, nil
-}
-
-func (r *UrlRepoUser) IsAvailableShortUrl(shortUrl string) bool {
-	var url model.UrlMap
-	r.Db.Where("short_url = ?", shortUrl).First(&url)
-	if url.Id > 0 && time.Now().Before(url.ExpiredAt) {
-		return true //短链存在并且没过期
-	}
-
-	return false
-}
-
-func (r *UrlRepoUser) IsAvailableLongUrl(longUrl string) bool {
-	var url model.UrlMap
-	r.Db.Where("long_url = ?", longUrl).First(&url)
-	if url.Id > 0 && time.Now().Before(url.ExpiredAt) {
-		return true //存在并且没过期
-	}
-
-	return false
 }
 
 // DeleteExpiredUrls 删除所有过期的短链接

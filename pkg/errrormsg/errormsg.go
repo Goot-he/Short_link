@@ -1,8 +1,9 @@
 package errormsg
 
 const (
-	SUCCESS = 200
-	ERROR   = 500
+	INVALID_REQUEST = 400
+	SUCCESS         = 200
+	ERROR           = 500
 
 	Moved_Permanently = 301
 	Found             = 302
@@ -19,8 +20,9 @@ const (
 )
 
 var ErrorMap = map[int]string{
-	SUCCESS: "操作成功",
-	ERROR:   "操作失败",
+	INVALID_REQUEST: "长链接、自定义短码或过期时间无效",
+	SUCCESS:         "操作成功",
+	ERROR:           "操作失败",
 
 	Moved_Permanently: "永久重定向",
 	Found:             "临时重定向",

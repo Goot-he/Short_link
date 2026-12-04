@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"gorm.io/gorm"
 	"net/http"
 	"new_url/internal/global"
 	"new_url/internal/model"
@@ -39,14 +41,24 @@ func (h *UrlHandler) CreateUrl(c *gin.Context) {
 	// 获取传入的参数
 	var url model.CreateUrlRequest
 	if err := c.ShouldBindJSON(&url); err != nil {
-		global.Log.Error(err)
+		c.JSON(http.StatusBadRequest, gin.H{"status": errormsg.INVALID_REQUEST, "errorMsg": errormsg.GetErrorMsg(errormsg.INVALID_REQUEST)})
+		return
 	}
 
 	// 调用server层函数 借助接口调用函数
 	rep, errorMsg := h.urlService.CreateUrl(c.Request.Context(), url)
 
 	// 返回响应
-	c.JSON(http.StatusOK, gin.H{
+	status := http.StatusInternalServerError
+	switch errorMsg {
+	case errormsg.SUCCESS, errormsg.ERROR_LONGURL_AVAILABLE:
+		status = http.StatusOK
+	case errormsg.INVALID_REQUEST:
+		status = http.StatusBadRequest
+	case errormsg.ERROR_SHORTURL_AVAILABLE:
+		status = http.StatusConflict
+	}
+	c.JSON(status, gin.H{
 		"status":   errorMsg,
 		"errorMsg": errormsg.GetErrorMsg(errorMsg),
 		"rep":      rep,
@@ -78,14 +90,14 @@ func (h *UrlHandler) FindShortUrl(c *gin.Context) {
 
 	// 调用service层函数
 	rep, err := h.urlService.FindShortUrl(c.Request.Context(), req)
-	if err != nil {
-		global.Log.Error(err)
-		c.JSON(http.StatusOK, gin.H{
-			"status": "error",
-			"msg":    "Short URL not found",
-		})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"status": "error", "msg": "Short URL not found"})
 		return
 	}
-
+	if err != nil || rep == nil {
+		global.Log.Errorf("short URL lookup failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"status": "error", "msg": "Short URL lookup failed"})
+		return
+	}
 	c.Redirect(http.StatusFound, rep.LongUrl)
 }
